@@ -31,7 +31,7 @@ async def main():
     session = await fix.connect_async(
         ('hostname', 1234),
         login_msg,
-        Fix44Session,
+        lambda: Fix44Session(app_name='my_app'),  # the application the login message belongs to
     )
 
     # ... use the session ...
@@ -55,6 +55,7 @@ session = await fix.connect_async(
     ('hostname', 1234),
     login_msg,
     lambda: Fix44Session(
+        app_name='my_app',
         expected_seq_num=42,        # the next inbound MsgSeqNum you expect from the server
         client_heartbeat_interval=10,
         server_heartbeat_interval=10,

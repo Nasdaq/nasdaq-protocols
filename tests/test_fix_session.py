@@ -1,14 +1,25 @@
 import asyncio
 
+import attrs
 import pytest
 
 from nasdaq_protocols.common import stop_task
 from nasdaq_protocols.fix.session import (
-    Fix44Session,
-    Fix50Session
+    Fix44Session as _Fix44Session,
+    Fix50Session as _Fix50Session
 )
 from .fix_messages import *
 from .mocks import *
+
+
+@attrs.define(auto_attribs=True)
+class Fix44Session(_Fix44Session):
+    app_name: str = attrs.field(default=AppMessage.AppName, kw_only=True)
+
+
+@attrs.define(auto_attribs=True)
+class Fix50Session(_Fix50Session):
+    app_name: str = attrs.field(default=AppMessage.AppName, kw_only=True)
 
 
 EXP_LOGON_MSG_B = b'8=FIX.4.4\x019=79\x0135=L\x0134=1\x0149=CLIENT\x0150=CLIENT_SUB\x0156=SERVER\x0152=20241003-22:02:54\x01553=test_user\x0110=031\x01'
@@ -27,14 +38,14 @@ ENTER_LOGIN_MSG = Login({
 
 def if_logon(username: str):
     def matcher(actual):
-        msg = fix.Message.from_bytes(actual)[1]
+        msg = AppMessage.from_bytes(actual)[1]
         return msg.Username == username
     return matcher
 
 
 def if_heartbeat():
     def matcher(actual):
-        msg = fix.Message.from_bytes(actual)[1]
+        msg = AppMessage.from_bytes(actual)[1]
         return msg.is_heartbeat()
     return matcher
 
@@ -239,13 +250,13 @@ def _server_msg(msg_cls, seq, *, header=None, body=None):
 
 def if_msg_type(msg_type):
     def matcher(actual):
-        return fix.Message.from_bytes(actual)[1].Type == msg_type
+        return AppMessage.from_bytes(actual)[1].Type == msg_type
     return matcher
 
 
 def _record(store):
     def action(_session, data):
-        store.append(fix.Message.from_bytes(data)[1])
+        store.append(AppMessage.from_bytes(data)[1])
     return action
 
 
@@ -551,8 +562,8 @@ async def test__fix_session__send_msg__poss_dup_sets_flags(mock_server_session, 
 @pytest.fixture(autouse=True)
 def _restore_fix_message_registry():
     for msg_cls in (Login, Heartbeat, Nope, TestRequest, ResendRequest, SequenceReset, Logout, App):
-        fix.Message.Def[msg_cls.Type] = msg_cls
-        fix.Message.Def[msg_cls.Name] = msg_cls
+        fix.Message.AppDef[msg_cls.AppName][msg_cls.Type] = msg_cls
+        fix.Message.AppDef[msg_cls.AppName][msg_cls.Name] = msg_cls
     yield
 
 
@@ -562,7 +573,7 @@ async def test__fix_session__on_message__in_sequence_message_is_queued(session_f
     session._login_pending = False
     session.expected_seq_num = 3
 
-    msg = fix.Message.from_bytes(_server_msg(App, 3))[1]
+    msg = AppMessage.from_bytes(_server_msg(App, 3))[1]
     await session.on_message(msg)
 
     assert session.expected_seq_num == 4
@@ -576,7 +587,7 @@ async def test__fix_session__on_message__ahead_message_is_dropped_not_queued(ses
     session._login_pending = False
     session.expected_seq_num = 3
 
-    msg = fix.Message.from_bytes(_server_msg(App, 5))[1]
+    msg = AppMessage.from_bytes(_server_msg(App, 5))[1]
     await session.on_message(msg)
 
     assert session.expected_seq_num == 3
@@ -588,7 +599,7 @@ async def test__fix_session__on_message__login_pending_bypasses_sequence_check(s
     session = session_factory()
     session.expected_seq_num = None
 
-    logon_resp = fix.Message.from_bytes(_server_msg(Login, 99, body={'Username': 'test_user'}))[1]
+    logon_resp = AppMessage.from_bytes(_server_msg(Login, 99, body={'Username': 'test_user'}))[1]
     await session.on_message(logon_resp)
 
     assert session.expected_seq_num is None
@@ -612,7 +623,7 @@ async def test__fix_session__start_dispatching__no_op_without_on_msg_coro(sessio
 
     session.start_dispatching()
 
-    msg = fix.Message.from_bytes(_server_msg(App, 3))[1]
+    msg = AppMessage.from_bytes(_server_msg(App, 3))[1]
     await session.on_message(msg)
 
     received = await session.receive_msg()

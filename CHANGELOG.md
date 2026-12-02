@@ -7,6 +7,10 @@ project uses tagged releases published to [PyPI](https://pypi.org/project/nasdaq
 
 ## [Unreleased]
 
+- Fix: FIX message definitions are now registered per application (`Message.AppDef`), so several
+  FIX applications (e.g. `fix_oe` and `fix_dc`) can be used in one process. `FixSession` decodes
+  with its own application's definitions (`app_name`, mandatory on `FixSession`).
+  **Breaking:** `app_name` is now mandatory when defining a FIX message, the flat `Message.Def` map is removed; use `Message.lookup(app_name, key)`.
 - Chore: bump `certifi` from 2026.6.17 to 2026.10.19 (#86)
 - Chore: bump `pylint` from 4.0.6 to 4.0.9 (#87)
 - Chore: bump `urllib3` from 2.7.0 to 2.8.0 (#79)

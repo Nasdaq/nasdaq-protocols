@@ -1,3 +1,5 @@
+from typing import Callable
+
 import attrs
 from nasdaq_protocols import common
 from .core import Message, SOH
@@ -14,6 +16,9 @@ MSG_TYPE_TAG = b'35='
 @attrs.define(auto_attribs=True)
 @common.logable
 class FixMessageReader(common.Reader):
+    # Decodes raw message bytes; supplied by the session so that decoding is bound to its application.
+    decoder: Callable[[bytes], tuple[int, Message]] = attrs.field(kw_only=True)
+
     def deserialize(self):
         empty_response = (None, False, False)
         view = bytes(self._buffer[self._read_pos:])
@@ -30,7 +35,7 @@ class FixMessageReader(common.Reader):
             if len(view) < msg_len:
                 return empty_response
 
-            _len, msg = Message.from_bytes(view[:msg_len])
+            _len, msg = self.decoder(view[:msg_len])
             self._read_pos += msg_len
 
             # Compact when more than half the buffer is consumed

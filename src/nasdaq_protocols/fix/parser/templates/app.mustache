@@ -26,6 +26,7 @@ async def connect_async(remote: tuple[str, int],
                         client_heartbeat_interval: int = 10,
                         server_heartbeat_interval: int = 10) -> fix.FixSession:
     session = ClientSession(
+        app_name='{{app_name}}',
         on_msg_coro=on_msg_coro,
         on_close_coro=on_close_coro,
         client_heartbeat_interval=client_heartbeat_interval,

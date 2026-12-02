@@ -389,7 +389,8 @@ class Message(FixSerializable):
     SegmentCls: ClassVar[dict[MessageSegments, type[DataSegment]]]
     AppName: ClassVar[str]
 
-    Def = {}
+    # Message classes by application name, then by Name and by Type.
+    AppDef: ClassVar[dict[str, dict]] = defaultdict(dict)
     MandatoryFields = [
         'Name',
         'Type',
@@ -401,11 +402,13 @@ class Message(FixSerializable):
 
     @classmethod
     def __init_subclass__(cls, **kwargs):
+        if 'app_name' not in kwargs:
+            raise ValueError(f'app_name is mandatory when subclassing Message, class: {cls.__name__}')
+        cls.AppName = kwargs['app_name']
         for field in cls.MandatoryFields:
             if field not in kwargs:
                 return
-        app_name = kwargs.get('app_name', 'fix')
-        cls.AppName = app_name
+        app_name = cls.AppName
         cls.Name = kwargs['Name']
         cls.Type = kwargs['Type']
         cls.Category = kwargs['Category']
@@ -414,8 +417,16 @@ class Message(FixSerializable):
             MessageSegments.BODY: kwargs['BodyCls'],
             MessageSegments.TRAILER: kwargs['TrailerCls']
         }
-        Message.Def[cls.Name] = cls
-        Message.Def[cls.Type] = cls
+        Message.AppDef[app_name][cls.Name] = cls
+        Message.AppDef[app_name][cls.Type] = cls
+
+    @staticmethod
+    def lookup(app_name: str | None, key: str) -> type['Message']:
+        """Find a message class by name or MsgType within an application."""
+        try:
+            return Message.AppDef.get(app_name, {})[key]
+        except KeyError:
+            raise KeyError(f'No FIX message {key!r} defined for app {app_name!r}') from None
 
     def __init__(self, data: dict[MessageSegments, Any] = None):
         self.data = {}
@@ -484,11 +495,11 @@ class Message(FixSerializable):
 
     @classmethod
     def from_bytes(cls, bytes_: bytes) -> tuple[int, Union[type['Message'], 'Message']]:
-        if cls == Message:
+        if not hasattr(cls, 'Type'):
             # Find the right subclass and dispatch the call.
             # this same function will be called but int the context of the right
-            # subclass.
-            return Message.Def[Message.get_msg_type(bytes_)].from_bytes(bytes_)
+            # subclass. An application's Message base restricts the lookup to that application.
+            return Message.lookup(getattr(cls, 'AppName', None), Message.get_msg_type(bytes_)).from_bytes(bytes_)
 
         total_bytes_deserialized = 0
         data = {}
