@@ -161,7 +161,12 @@ class DataSegment_Trailer(fix.DataSegment):
     Field_1_Int: int
 
 
-class Message_1(fix.Message,
+class AppMessage(fix.Message, app_name='test'):
+    ...
+
+
+class Message_1(AppMessage,
+                app_name='test',
                 Name='Message_1',
                 Type='M',
                 Category='B',
@@ -178,7 +183,8 @@ class Message_1(fix.Message,
     GroupContainer_2: GroupContainer_2
 
 
-class Message_5(fix.Message,
+class Message_5(AppMessage,
+                app_name='test',
                 Name='Message_5',
                 Type='5',
                 Category='B',
@@ -229,7 +235,8 @@ class Body(fix.DataSegment):
     ]
 
 
-class Heartbeat(fix.Message,
+class Heartbeat(AppMessage,
+                app_name='test',
                 Name="Heartbeat",
                 Type="0",
                 Category="Session",
@@ -239,7 +246,8 @@ class Heartbeat(fix.Message,
     ...
 
 
-class Login(fix.Message,
+class Login(AppMessage,
+            app_name='test',
             Name='Login',
             Type='L',
             Category='L',
@@ -250,7 +258,8 @@ class Login(fix.Message,
     ...
 
 
-class Nope(fix.Message,
+class Nope(AppMessage,
+           app_name='test',
            Name='Nope',
            Type='N',
            Category='N',
@@ -261,7 +270,8 @@ class Nope(fix.Message,
     ...
 
 
-class TestRequest(fix.Message,
+class TestRequest(AppMessage,
+                  app_name='test',
                   Name='TestRequest',
                   Type='1',
                   Category='Session',
@@ -271,7 +281,8 @@ class TestRequest(fix.Message,
     ...
 
 
-class ResendRequest(fix.Message,
+class ResendRequest(AppMessage,
+                    app_name='test',
                     Name='ResendRequest',
                     Type='2',
                     Category='Session',
@@ -281,7 +292,8 @@ class ResendRequest(fix.Message,
     ...
 
 
-class SequenceReset(fix.Message,
+class SequenceReset(AppMessage,
+                    app_name='test',
                     Name='SequenceReset',
                     Type='4',
                     Category='Session',
@@ -291,7 +303,8 @@ class SequenceReset(fix.Message,
     ...
 
 
-class Logout(fix.Message,
+class Logout(AppMessage,
+             app_name='test',
              Name='Logout',
              Type='5',
              Category='Session',
@@ -301,7 +314,8 @@ class Logout(fix.Message,
     ...
 
 
-class App(fix.Message,
+class App(AppMessage,
+          app_name='test',
           Name='App',
           Type='D',
           Category='B',

@@ -693,14 +693,14 @@ def test__from_bytes__message__use_base_message_class_to_deserialize():
 
     len_, bytes_ = message1.to_bytes()
 
-    deserialized_len, message2 = fix.Message.from_bytes(bytes_)
+    deserialized_len, message2 = AppMessage.from_bytes(bytes_)
 
     assert len_ == deserialized_len
     assert message1 == message2
 
 
 def test__is_logout__message():
-    class Logout(fix.Message, Name='Logout', Type='5', Category='B', HeaderCls=DataSegment_1,
+    class Logout(AppMessage, app_name='test', Name='Logout', Type='5', Category='B', HeaderCls=DataSegment_1,
                     BodyCls=DataSegment_1, TrailerCls=DataSegment_1):
         Header: DataSegment_1
         Body: DataSegment_1
@@ -756,3 +756,36 @@ def test__validate__message__mandatory_fields_missing():
 
     with pytest.raises(ValueError):
         message1.validate()
+
+def test__from_bytes__same_msg_type_in_two_apps__each_app_decodes_with_its_own_definition():
+    class AppAMessage(fix.Message, app_name='app_a'):
+        ...
+
+    class AppBMessage(fix.Message, app_name='app_b'):
+        ...
+
+    class AMsg(AppAMessage, app_name='app_a', Name='SharedMsg', Type='ZZ', Category='App',
+               HeaderCls=DataSegment_Header, BodyCls=DataSegment_1, TrailerCls=DataSegment_Trailer):
+        ...
+
+    class BMsg(AppBMessage, app_name='app_b', Name='SharedMsg', Type='ZZ', Category='App',
+               HeaderCls=DataSegment_Header, BodyCls=DataSegment_1, TrailerCls=DataSegment_Trailer):
+        ...
+
+    _, data = AMsg({
+        fix.MessageSegments.HEADER: DataSegment_Header.from_value({8: 'begin', 9: 10, 35: 'ZZ'}),
+        fix.MessageSegments.BODY: DataSegment_1.from_value({1: 2, 2: 'a'}),
+        fix.MessageSegments.TRAILER: DataSegment_Trailer.from_value({10: '30'})
+    }).to_bytes()
+
+    assert isinstance(AppAMessage.from_bytes(data)[1], AMsg)
+    assert isinstance(AppBMessage.from_bytes(data)[1], BMsg)
+    assert fix.Message.lookup('app_a', 'ZZ') is AMsg
+    assert fix.Message.lookup('app_b', 'SharedMsg') is BMsg
+
+
+def test__init_subclass__message_without_app_name__raises():
+    with pytest.raises(ValueError, match='app_name is mandatory'):
+        class NoApp(fix.Message, Name='NoApp', Type='ZY', Category='App',
+                    HeaderCls=DataSegment_Header, BodyCls=DataSegment_1, TrailerCls=DataSegment_Trailer):
+            ...

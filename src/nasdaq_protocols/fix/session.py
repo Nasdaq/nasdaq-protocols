@@ -64,12 +64,21 @@ class FixSession(common.AsyncSession):
     dispatch_on_connect: bool = False
     expected_seq_num: int | None = attrs.field(default=None, kw_only=True)
     on_gap: OnGapCoro | None = attrs.field(default=None, kw_only=True)
-    reader_factory: common.ReaderFactory = attrs.field(init=False, default=FixMessageReader)
+    app_name: str = attrs.field(kw_only=True)
+    reader_factory: common.ReaderFactory = attrs.field(init=False)
     sender_comp_id: str = attrs.field(init=False, default=None)
     sender_sub_id: str = attrs.field(init=False, default=None)
     target_comp_id: str = attrs.field(init=False, default=None)
     _logon_msg_type: str = attrs.field(init=False, default=None)
     _login_pending: bool = attrs.field(init=False, default=True)
+
+    @reader_factory.default
+    def _default_reader_factory(self):
+        return lambda *args: FixMessageReader(*args, decoder=self.decode)
+
+    def decode(self, bytes_: bytes) -> tuple[int, core.Message]:
+        """Decode raw bytes into a message; generated sessions override this to bind to their app."""
+        return core.Message.lookup(self.app_name, core.Message.get_msg_type(bytes_)).from_bytes(bytes_)
 
     @abc.abstractmethod
     def begin_string(self):
@@ -144,7 +153,7 @@ class FixSession(common.AsyncSession):
             self._local_hb_monitor.ping()
 
     async def send_heartbeat(self):
-        heart_beat = core.Message.Def[core.HEART_BEAT_MSG]()
+        heart_beat = core.Message.lookup(self.app_name, core.HEART_BEAT_MSG)()
         self.log.debug('%s> sending heartbeat: %s', self.session_id, heart_beat)
         self.send_msg(heart_beat)
 
@@ -189,7 +198,7 @@ class FixSession(common.AsyncSession):
         self.initiate_close()
 
     def _reply_to_test_request(self, msg: TestRequest) -> None:
-        heart_beat = core.Message.Def[core.HEART_BEAT_MSG]()
+        heart_beat = core.Message.lookup(self.app_name, core.HEART_BEAT_MSG)()
         test_req_id = msg.TestReqID
         if heart_beat.Body.contains('TestReqID'):
             heart_beat.TestReqID = test_req_id
@@ -197,7 +206,7 @@ class FixSession(common.AsyncSession):
         self.send_msg(heart_beat)
 
     def _send_resend_request(self, begin_seq_no: int, end_seq_no: int) -> None:
-        resend_request = core.Message.Def[core.RESEND_REQUEST_MSG]()
+        resend_request = core.Message.lookup(self.app_name, core.RESEND_REQUEST_MSG)()
         resend_request.BeginSeqNo = begin_seq_no
         resend_request.EndSeqNo = end_seq_no
         self.log.debug('%s> sending ResendRequest BeginSeqNo=%s EndSeqNo=%s', self.session_id,
@@ -206,7 +215,7 @@ class FixSession(common.AsyncSession):
 
     def _send_logout(self) -> None:
         self.log.debug('%s> sending Logout', self.session_id)
-        self.send_msg(core.Message.Def[core.LOGOUT_MSG]())
+        self.send_msg(core.Message.lookup(self.app_name, core.LOGOUT_MSG)())
 
     def _is_session_msg(self, msg: core.Message) -> bool:
         return msg.Type in _SESSION_MSG_TYPES or msg.Type == self._logon_msg_type

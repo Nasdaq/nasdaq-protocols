@@ -1,3 +1,5 @@
+from functools import partial
+
 from nasdaq_protocols.fix import FixMessageReader
 from .reader_app_tests import *
 from .fix_messages import *
@@ -78,7 +80,7 @@ def output_factory(id_):
 
 async def test__fix_reader__all_basic_tests_pass(reader_clientapp_common_tests):
     await reader_clientapp_common_tests(
-        FixMessageReader,
+        partial(FixMessageReader, decoder=AppMessage.from_bytes),
         input_factory,
         output_factory
     )
