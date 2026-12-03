@@ -7,6 +7,10 @@ project uses tagged releases published to [PyPI](https://pypi.org/project/nasdaq
 
 ## [Unreleased]
 
+No changes yet.
+
+## [2.0.0] - 2026-12-03
+
 - Fix: FIX message definitions are now registered per application (`Message.AppDef`), so several
   FIX applications (e.g. `fix_oe` and `fix_dc`) can be used in one process. `FixSession` decodes
   with its own application's definitions (`app_name`, mandatory on `FixSession`).
@@ -73,7 +77,8 @@ GitHub Pages.
 Initial alpha releases: SOUP transport layer, OUCH/ITCH/SQF protocol support, FIX parser and
 session handling, documentation infrastructure, and CI setup.
 
-[Unreleased]: https://github.com/Nasdaq/nasdaq-protocols/compare/1.3.0...main
+[Unreleased]: https://github.com/Nasdaq/nasdaq-protocols/compare/2.0.0...main
+[2.0.0]: https://github.com/Nasdaq/nasdaq-protocols/releases/tag/2.0.0
 [1.3.0]: https://github.com/Nasdaq/nasdaq-protocols/releases/tag/1.3.0
 [1.2.4]: https://github.com/Nasdaq/nasdaq-protocols/releases/tag/1.2.4
 [1.1.4]: https://github.com/Nasdaq/nasdaq-protocols/releases/tag/1.1.4
